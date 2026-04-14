@@ -1,0 +1,24 @@
+{
+  "name": "jeet-cricket-zone-broadcast",
+  "version": "1.0.0",
+  "description": "Unified Automated Live Cricket Broadcast System",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@google-cloud/text-to-speech": "^5.3.0",
+    "@google/generative-ai": "^0.24.1",
+    "axios": "^1.6.8",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "msedge-tts": "^2.0.4",
+    "multer": "^1.4.5-lts.1",
+    "puppeteer": "^22.6.0",
+    "puppeteer-extra": "^3.3.6",
+    "puppeteer-extra-plugin-stealth": "^2.11.2",
+    "socket.io": "^4.7.5",
+    "ytdl-core": "^4.11.5"
+  }
+}

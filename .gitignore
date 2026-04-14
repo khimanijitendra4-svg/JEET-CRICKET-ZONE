@@ -1,0 +1,39 @@
+# Dependencies
+node_modules/
+
+# Environment files - NEVER COMMIT THESE!
+.env
+.env.local
+.env.production
+.env.*.local
+
+# Audio files (generated)
+audio/*.mp3
+audio/*.wav
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Build output
+dist/
+build/
+
+# Test files
+coverage/
+
+# Temporary files
+tmp/
+temp/
+*.tmp

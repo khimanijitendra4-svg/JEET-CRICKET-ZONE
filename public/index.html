@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jeet OBS - Broadcast Overlay</title>
+    <link rel="stylesheet" href="css/overlay.css">
+    <link href="https://fonts.googleapis.com/css2?family=Teko:wght@500;700&family=Outfit:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js"></script>
+    <script src="js/event-detection.js"></script>
+</head>
+<body>
+    <div id="overlay-wrapper">
+        <!-- DYNAMIC STADIUM BACKGROUND -->
+        <div class="stadium-bg-container">
+            <div class="stadium-image"></div>
+            <div class="vignette-overlay"></div>
+        </div>
+
+        <!-- PREMIUM UNIFIED TOP BAR -->
+        <div class="top-broadcast-container">
+            <div class="main-score-row">
+                <div class="team-block left-team">
+                    <div class="logo-wrap"><img id="team-logo-top" src="" style="display:none;"></div>
+                    <div class="team-info">
+                        <div class="team-name" id="team-name-top">TEAM 1</div>
+                    </div>
+                </div>
+
+                <div class="score-center-block">
+                    <div class="score-wrapper">
+                        <span id="score">0/0</span>
+                        <div class="overs-wrap">(<span id="overs">0.0</span>)</div>
+                    </div>
+                </div>
+
+                <div class="team-block right-team">
+                    <div class="team-info">
+                        <div class="team-name" id="opp-team-name">TEAM 2</div>
+                    </div>
+                    <div class="logo-wrap"><img id="opp-team-logo" src="" style="display:none;"></div>
+                </div>
+            </div>
+
+            <div class="sub-info-row">
+                <div class="info-item">CRR: <span id="ob-crr">0.00</span></div>
+                <div class="info-divider"></div>
+                <div class="info-item toss-info" id="ob-status">WAITING FOR TOSS...</div>
+                <div class="info-divider"></div>
+                <div class="info-item">RRR: <span id="ob-rrr">0.00</span></div>
+            </div>
+        </div>
+
+        <!-- BRANDING ANIMATED LOGO -->
+        <div class="channel-branding">
+            <div class="channel-name">JEET CRICKET ZONE</div>
+            <div class="live-tag">LIVE CRICKET</div>
+        </div>
+
+        <!-- CRR & PARTNERSHIP BAR -->
+        <div class="stats-bar">
+            <div class="stat-item">CRR: <span id="ob-crr">10.00</span></div>
+            <div class="stat-item">P'SHIP: <span id="ob-ptnr">8 (7)</span></div>
+            <div class="stat-item right-align" id="ob-status">RR OPT TO BOWL</div>
+        </div>
+
+        <!-- OVER BALL STRIP -->
+        <div class="over-strip">
+            <div class="over-info">OVER 17:</div>
+            <div class="balls-container" id="recentBalls">
+                <!-- Balls injected here -->
+            </div>
+        </div>
+
+        <!-- PLAYER CARDS AREA (BOTTOM) -->
+        <div class="player-cards-container">
+            <!-- Batter 1 -->
+            <div class="player-card batter-card" id="card-bat1">
+                <div class="card-header">BATTER</div>
+                <div class="card-body">
+                    <img id="bat1Img" src="" class="player-avatar">
+                    <div class="player-details">
+                        <div class="name-row">
+                            <span id="bat1Name">N KUMAR REDDY</span>
+                            <span id="bat1Strike" class="strike-icon hidden">🏏</span>
+                        </div>
+                        <div class="score-row"><span id="bat1Score">10 (7)</span></div>
+                    </div>
+                </div>
+                <div class="card-footer">
+                    <span id="bat1Four">4s: <b>0</b></span>
+                    <span id="bat1Six">6s: <b>1</b></span>
+                    <span id="bat1SR">SR: <b>142.86</b></span>
+                </div>
+            </div>
+
+            <!-- Batter 2 -->
+            <div class="player-card batter-card" id="card-bat2">
+                <div class="card-header">BATTER</div>
+                <div class="card-body">
+                    <img id="bat2Img" src="" class="player-avatar">
+                    <div class="player-details">
+                        <div class="name-row">
+                            <span id="bat2Name">S ARORA</span>
+                            <span id="bat2Strike" class="strike-icon hidden">🏏</span>
+                        </div>
+                        <div class="score-row"><span id="bat2Score">6 (6)</span></div>
+                    </div>
+                </div>
+                <div class="card-footer">
+                    <span id="bat2Four">4s: <b>1</b></span>
+                    <span id="bat2Six">6s: <b>0</b></span>
+                    <span id="bat2SR">SR: <b>100.00</b></span>
+                </div>
+            </div>
+
+            <!-- Bowler -->
+            <div class="player-card bowler-card">
+                <div class="card-header">BOWLER</div>
+                <div class="card-body">
+                    <img id="bowlImg" src="" class="player-avatar">
+                    <div class="player-details">
+                        <div class="name-row"><span id="bowlName">S SHARMA</span></div>
+                        <div class="score-row"><span id="bowlFig">1-28</span> <small>(<span id="bowlOvers">3.0</span>)</small></div>
+                    </div>
+                </div>
+                <div class="card-footer">
+                    <span id="bowlEcon">Econ: <b>9.33</b></span>
+                    <span class="ball-icon">🔴</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- TICKER BAR -->
+        <div class="ticker-wrap">
+            <div class="ticker-label">LAST WKT: <span id="ob-last-wkt">H Klaasen 40 (26)</span></div>
+            <div class="ticker-content">
+                <marquee behavior="scroll" direction="left" id="ob-ticker-text">
+                    BATSMAN RUNS: Abhishek Sharma 0 (1) - Travis Head 18 (18)
+                </marquee>
+            </div>
+        </div>
+
+        <!-- COMMENTARY POPUP -->
+        <div id="commentaryPopup" class="commentary-popup hidden">
+            <div class="comm-label">AI COMMENTARY</div>
+            <div id="commentaryText" class="comm-text">Waiting for match data...</div>
+        </div>
+
+        <!-- BRANDING WATERMARK (Static for Ticker/Footer) -->
+        <div class="branding-watermark">
+            <div class="brand-title">JCZ BROADCAST</div>
+            <div class="brand-sub">HINDI AI COMMENTARY</div>
+        </div>
+
+        <!-- FULL SCREEN EVENT SCENES -->
+        <div id="fullScreenScene" class="full-screen-scene">
+            <div class="scene-background" id="sceneBackground"></div>
+            
+            <!-- Standard Events -->
+            <div id="scene-wicket" class="sub-scene hidden"><h1 class="glitch-text">WICKET</h1></div>
+            <div id="scene-six" class="sub-scene hidden"><h1 class="neon-text">SIX</h1></div>
+            <div id="scene-four" class="sub-scene hidden"><h1 class="neon-text blue-neon">FOUR</h1></div>
+            
+            <!-- Special Events -->
+            <div id="scene-golden-duck" class="sub-scene hidden">
+                <div class="gd-content">
+                    <h2 class="gd-subtitle">OH NO!</h2>
+                    <h1 class="gd-title">GOLDEN DUCK</h1>
+                    <div class="gd-player" id="gd-player-name">PLAYER NAME</div>
+                    <div id="gd-duck-walk" class="duck-animation">🦆</div>
+                    <div id="gd-glitch" class="glitch-overlay hidden"></div>
+                </div>
+            </div>
+
+            <div id="scene-milestone" class="sub-scene hidden">
+                <div class="milestone-card">
+                    <h1 id="milestone-title">HALF CENTURY</h1>
+                    <h2 id="milestone-player">PLAYER NAME</h2>
+                    <div class="confetti-container"></div>
+                </div>
+            </div>
+
+            <div id="scene-review" class="sub-scene hidden">
+                <div class="review-box">
+                    <div class="review-status">DECISION PENDING...</div>
+                    <div id="review-decision" class="review-decision hidden">OUT</div>
+                </div>
+            </div>
+
+            <div id="scene-noball" class="sub-scene hidden"><h1 class="event-text noball-text">NO BALL</h1></div>
+            <div id="scene-freehit" class="sub-scene hidden"><h1 class="event-text freehit-text">FREE HIT</h1></div>
+            <div id="scene-lbw" class="sub-scene hidden"><h1 class="event-text lbw-text">LBW?</h1></div>
+            <div id="scene-runout" class="sub-scene hidden"><h1 class="event-text runout-text">RUN OUT?</h1></div>
+            
+            <div id="scene-generic" class="sub-scene hidden">
+                <h1 id="generic-text" class="event-text">EVENT</h1>
+            </div>
+        </div>
+
+        <!-- H2H STATS COMPARISON CARD -->
+        <div id="statsComparisonCard" class="stats-comparison-card hidden">
+            <div class="comp-header">PLAYER COMPARISON</div>
+            <div class="comp-row">
+                <div class="comp-side">
+                    <div class="comp-name" id="vs-bat-name">BATSMAN</div>
+                    <div class="comp-stat">RUNS: <span id="vs-bat-runs">0</span></div>
+                    <div class="comp-stat">BALLS: <span id="vs-bat-balls">0</span></div>
+                </div>
+                <div class="comp-vs">VS</div>
+                <div class="comp-side">
+                    <div class="comp-name" id="vs-bowl-name">BOWLER</div>
+                    <div class="comp-stat">WKTS: <span id="vs-bowl-wkts">0</span></div>
+                    <div class="comp-stat">RUNS: <span id="vs-bowl-runs">0</span></div>
+                    <div class="comp-stat">ECON: <span id="vs-bowl-eco">0.0</span></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- FIELD MAP OVERLAY -->
+        <div id="liveFieldMap" class="live-field-overlay hidden">
+            <div class="field-container">
+                <div id="obsFieldMap" class="field-ground">
+                    <!-- Fielders injected here -->
+                </div>
+                <div class="field-label">LIVE FIELDING POSITIONS</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- AUDIO INITIALIZER -->
+    <div id="audioInitializer" class="audio-initializer">
+        <div class="init-content">
+            <div class="init-icon">🔊</div>
+            <div class="init-text">CLICK TO ENABLE AI COMMENTARY</div>
+            <button onclick="initializeAudio()">START BROADCAST</button>
+        </div>
+    </div>
+
+    <audio id="obsAudioPlayer"></audio>
+    <audio id="crowdAudioPlayer" src="audio/crowd.mp3" loop></audio>
+    <audio id="duckAudio" src="audio/duck.mp3"></audio>
+    <script src="js/overlay.js"></script>
+</body>
+</html>

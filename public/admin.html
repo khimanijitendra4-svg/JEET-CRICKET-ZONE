@@ -1,0 +1,1236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#3b82f6">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Jeet OBS">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="apple-touch-icon" href="https://ui-avatars.com/api/?name=J&background=3b82f6&color=fff&size=180&bold=true">
+    <title>Jeet OBS - Unified Admin Manager</title>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/obs-websocket-js@5.0.1/dist/obs-websocket.iife.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="/js/admin.js" defer></script>
+    <style>
+        :root {
+            --bg-dark: #0f172a; --panel-bg: #1e293b; --text-main: #f8fafc; --text-muted: #94a3b8;
+            --accent: #3b82f6; --accent-hover: #2563eb; --danger: #ef4444; --success: #10b981;
+            --warning: #f59e0b; --border: #334155;
+            --pitch-brown: #a67b5b; --turf-green: #2ecc71;
+            --action-blue: #2563eb; --action-green: #10b981; --action-red: #dc2626; --action-gray: #475569;
+        }
+
+        body {
+            margin: 0; padding: 15px; font-family: 'Roboto', sans-serif;
+            background-color: var(--bg-dark); color: var(--text-main); font-size: 14px;
+            overscroll-behavior-y: contain;
+        }
+
+        /* MOBILE FIRST DASHBOARD */
+        .dashboard {
+            display: grid; 
+            grid-template-columns: 1fr; 
+            gap: 15px; 
+            max-width: 1600px; 
+            margin: 0 auto;
+        }
+
+        @media (min-width: 1024px) {
+            .dashboard {
+                grid-template-columns: repeat(3, 1fr);
+            }
+        }
+
+        /* CONTROL DASHBOARD SPECIFIC */
+        .live-score-panel {
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            border: 2px solid var(--accent);
+            border-radius: 20px;
+            padding: 20px;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5), inset 0 0 20px rgba(59, 130, 246, 0.1);
+            position: relative;
+            overflow: hidden;
+        }
+        .live-score-panel::before {
+            content: 'LIVE';
+            position: absolute; top: 10px; right: 15px;
+            background: var(--danger); color: #fff;
+            padding: 2px 10px; border-radius: 50px;
+            font-size: 10px; font-weight: 900; letter-spacing: 1px;
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
+
+        .big-score { font-size: 4rem; font-weight: 900; line-height: 1; margin: 10px 0; color: #fff; text-shadow: 0 4px 10px rgba(0,0,0,0.3); }
+        .big-overs { font-size: 1.2rem; color: var(--text-muted); font-weight: 700; }
+        .run-rate-row { display: flex; justify-content: center; gap: 20px; margin-top: 15px; font-size: 0.9rem; font-weight: 700; color: var(--accent); }
+
+        .quick-actions-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 20px;
+        }
+        .action-btn {
+            height: 100px;
+            border-radius: 20px;
+            border: none;
+            color: #fff;
+            font-size: 1.5rem;
+            font-weight: 900;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 0 6px 0 rgba(0,0,0,0.2);
+            position: relative;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .action-btn:active { transform: translateY(4px); box-shadow: 0 2px 0 rgba(0,0,0,0.2); }
+        .action-btn span { font-size: 0.7rem; text-transform: uppercase; opacity: 0.8; letter-spacing: 1px; }
+
+        .btn-six { background: var(--action-blue); }
+        .btn-four { background: var(--action-green); }
+        .btn-wicket { background: var(--action-red); }
+        .btn-dot { background: var(--action-gray); }
+
+        .ball-history {
+            display: flex;
+            gap: 10px;
+            overflow-x: auto;
+            padding: 15px 0;
+            margin-top: 20px;
+            scrollbar-width: none;
+        }
+        .ball-history::-webkit-scrollbar { display: none; }
+        .history-ball {
+            min-width: 45px; height: 45px;
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 900; font-size: 1.1rem;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid var(--border);
+            color: var(--text-muted);
+            flex-shrink: 0;
+            animation: slideInBall 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        @keyframes slideInBall { from { transform: translateX(20px) scale(0); opacity: 0; } to { transform: translateX(0) scale(1); opacity: 1; } }
+        .history-ball.six { background: var(--action-blue); color: #fff; border-color: transparent; }
+        .history-ball.four { background: var(--action-green); color: #fff; border-color: transparent; }
+        .history-ball.wicket { background: var(--action-red); color: #fff; border-color: transparent; }
+        .history-ball.dot { color: var(--text-muted); }
+
+        .control-section-title {
+            font-size: 0.9rem; font-weight: 900; color: var(--text-muted);
+            text-transform: uppercase; letter-spacing: 2px;
+            margin: 25px 0 15px 0; display: flex; align-items: center; gap: 10px;
+        }
+        .control-section-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+        /* Existing Styles Below */
+
+        .panel {
+            background: var(--panel-bg); border: 1px solid var(--border);
+            border-radius: 8px; padding: 15px; margin-bottom: 20px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        .header-stack { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 15px; }
+
+        h1, h2, h3, h4 { margin: 0; color: var(--text-main); }
+        input, select, textarea {
+            width: 100%; padding: 8px; box-sizing: border-box; background: #0f172a;
+            border: 1px solid var(--border); color: white; border-radius: 4px; font-family: inherit; margin-bottom: 10px;
+        }
+        input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+        
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+        .grid-4 { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 5px; }
+        
+        button {
+            background: var(--accent); color: white; border: none; padding: 8px 12px;
+            border-radius: 4px; cursor: pointer; font-size: 13px; font-weight: 500; transition: background 0.2s;
+        }
+        button:hover { background: var(--accent-hover); }
+        button.btn-danger { background: var(--danger); }
+        button.btn-success { background: var(--success); }
+        button.btn-outline { background: transparent; border: 1px solid var(--border); }
+        
+        .field-map {
+            width: 100%; max-width: 400px; height: 400px; background: var(--turf-green); border-radius: 50%;
+            position: relative; border: 4px solid #fff; margin: 0 auto 15px auto; overflow: hidden;
+            background-image: repeating-linear-gradient(0deg, transparent, transparent 20px, rgba(0,0,0,0.1) 20px, rgba(0,0,0,0.1) 40px);
+        }
+        .inner-circle { position: absolute; left: 15%; top: 15%; width: 70%; height: 70%; border: 1px dashed rgba(255,255,255,0.4); border-radius: 50%; pointer-events: none; }
+        .pitch-rect { position: absolute; left: 45%; top: 40%; width: 10%; height: 20%; background: var(--pitch-brown); border: 1px solid #fff; }
+        .drag-node {
+            width: 16px; height: 16px; background: red; border-radius: 50%;
+            position: absolute; cursor: grab; transform: translate(-50%, -50%);
+            box-shadow: 0 0 5px #000; z-index: 10;
+        }
+        .batter-node { background: #3b82f6 !important; }
+        .drag-node::after { content: attr(data-label); position: absolute; top: 18px; left: 50%; transform: translateX(-50%); font-size: 10px; color: #fff; text-shadow: 0 1px 2px #000; pointer-events: none; white-space: nowrap;}
+        
+        label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; margin-bottom: 2px; display: block; }
+        .status-badge { font-size: 10px; padding: 3px 8px; border-radius: 12px; font-weight: bold; background: var(--text-muted); color: #fff; }
+        .badge-live { background: var(--success); }
+        .toggle-switch { display: flex; align-items: center; gap: 10px; font-size: 12px; }
+        .toggle-label { font-weight: bold; padding: 4px 8px; border-radius: 4px; border: 1px solid var(--border); cursor: pointer; }
+        .toggle-label.active { background: var(--accent); border-color: var(--accent); }
+        
+        .tabs-header { display: flex; gap: 5px; margin-bottom: 15px; border-bottom: 2px solid var(--border); }
+        .tab-btn { padding: 12px 20px; background: transparent; color: var(--text-muted); font-size: 15px; border: none; font-weight: bold; border-bottom: 3px solid transparent; cursor: pointer; }
+        .tab-btn.active { color: var(--accent); border-bottom: 3px solid var(--accent); }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; animation: fadeIn 0.3s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* PWA Install Banner */
+        #pwa-install-banner {
+            position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+            background: var(--accent); color: white; padding: 12px 24px;
+            border-radius: 50px; display: none; align-items: center; gap: 15px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5); z-index: 9999;
+            font-weight: bold; border: 2px solid rgba(255,255,255,0.2);
+            animation: slideUp 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        @keyframes slideUp { from { bottom: -100px; opacity: 0; } to { bottom: 20px; opacity: 1; } }
+        #pwa-install-banner button { background: white; color: var(--accent); border-radius: 20px; padding: 5px 15px; }
+
+        .preset-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 10px; margin-top: 10px; }
+        .preset-item { 
+            background: rgba(0,0,0,0.3); padding: 10px; border-radius: 8px; border: 1px solid var(--border); 
+            display: flex; flex-direction: column; align-items: center; gap: 8px; transition: all 0.2s; 
+        }
+        .preset-item:hover { border-color: var(--accent); background: rgba(59, 130, 246, 0.05); }
+        .preset-item span { font-weight: 700; font-size: 0.8rem; color: var(--text-main); }
+
+        /* PLAYER DATABASE STYLES - REFINED */
+        .player-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 15px;
+            max-height: 600px;
+            overflow-y: auto;
+            padding: 10px;
+        }
+        .player-item {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            text-align: center;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        }
+        .player-item::before {
+            content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(180deg, transparent 0%, rgba(59, 130, 246, 0.1) 100%);
+            opacity: 0; transition: opacity 0.3s;
+        }
+        .player-item:hover { 
+            border-color: var(--accent); 
+            transform: translateY(-8px) scale(1.02);
+            box-shadow: 0 15px 30px rgba(0,0,0,0.4);
+            background: rgba(255, 255, 255, 0.07);
+        }
+        .player-item:hover::before { opacity: 1; }
+        
+        .player-item.selected {
+            border-color: var(--success);
+            background: rgba(16, 185, 129, 0.1);
+            box-shadow: 0 0 20px rgba(16, 185, 129, 0.3);
+            transform: scale(1.05);
+        }
+        .player-item.selected::after {
+            content: '✓';
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: var(--success);
+            color: white;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: bold;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        @keyframes popIn {
+            from { transform: scale(0); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .player-img-small { 
+            width: 85px; height: 85px; 
+            border-radius: 50%; 
+            object-fit: cover; 
+            background: var(--bg-dark); 
+            border: 4px solid var(--border);
+            transition: all 0.3s ease;
+            z-index: 1;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+        .player-item:hover .player-img-small { border-color: var(--accent); transform: rotate(5deg); }
+        .player-item.selected .player-img-small { border-color: var(--success); }
+
+        .player-info-mini { z-index: 1; }
+        .p-name-mini { font-weight: 700; font-size: 1.1rem; display: block; margin-bottom: 4px; color: #fff; }
+        .p-role-mini { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1.5px; font-weight: 600; }
+        .p-team-mini { 
+            position: absolute; top: 12px; right: 12px;
+            font-size: 0.7rem; color: var(--accent); font-weight: 900; 
+            background: rgba(59, 130, 246, 0.15); padding: 4px 8px; border-radius: 6px;
+            backdrop-filter: blur(4px); border: 1px solid rgba(59, 130, 246, 0.2);
+        }
+        
+        .p-actions { 
+            display: flex; gap: 8px; width: 100%; z-index: 1; margin-top: 10px;
+        }
+        .p-actions button { 
+            flex: 1; padding: 8px 0; font-size: 11px; font-weight: 900;
+            background: rgba(255,255,255,0.08); border: 1px solid var(--border);
+            border-radius: 8px; transition: all 0.2s;
+        }
+        .p-actions button:hover { background: var(--accent); border-color: var(--accent); color: #fff; transform: translateY(-2px); }
+        .p-actions button.btn-bowl:hover { background: var(--warning); border-color: var(--warning); color: #000; }
+
+        .selected-player-preview {
+            display: flex;
+            gap: 20px;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 20px;
+            border-radius: 16px;
+            margin-bottom: 20px;
+            border: 2px dashed var(--border);
+            transition: all 0.3s;
+        }
+        .selected-player-preview:hover { border-color: var(--accent); background: rgba(59, 130, 246, 0.03); }
+        .preview-img { width: 90px; height: 90px; border-radius: 16px; object-fit: cover; border: 3px solid var(--accent); box-shadow: 0 10px 20px rgba(59, 130, 246, 0.2); }
+        .preview-info { flex: 1; }
+
+        .preview-img-container {
+            position: relative;
+            width: 90px; height: 90px;
+        }
+        .upload-btn-overlay {
+            position: absolute;
+            bottom: -8px; right: -8px;
+            background: var(--accent);
+            border: 2px solid var(--panel-bg);
+            width: 32px; height: 32px;
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 14px; cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            transition: transform 0.2s;
+            color: #fff;
+        }
+        .upload-btn-overlay:hover { transform: scale(1.1); background: var(--accent-hover); }
+
+        /* PLAYING 11 STYLES - REFINED */
+        .squad-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+            gap: 15px;
+            max-height: 600px;
+            overflow-y: auto;
+            padding: 15px;
+        }
+        .squad-item {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border);
+            padding: 15px;
+            border-radius: 16px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+            cursor: pointer;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            text-align: center;
+            position: relative;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+        .squad-item:hover { border-color: var(--accent); transform: translateY(-5px); background: rgba(255, 255, 255, 0.06); }
+        .squad-item.selected { 
+            border-color: var(--success); 
+            background: rgba(16, 185, 129, 0.1);
+            box-shadow: 0 0 15px rgba(16, 185, 129, 0.2);
+        }
+        .squad-item input[type="checkbox"] {
+            position: absolute; top: 12px; right: 12px;
+            width: 20px; height: 20px;
+            cursor: pointer;
+            accent-color: var(--success);
+        }
+        
+        .sortable-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            min-height: 250px;
+        }
+        .p11-item {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--border);
+            padding: 12px 20px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            gap: 18px;
+            cursor: grab;
+            transition: all 0.3s;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .p11-item:hover { border-color: var(--accent); background: rgba(255, 255, 255, 0.08); transform: translateX(5px); }
+        .p11-item:active { cursor: grabbing; }
+        .p11-item.dragging { opacity: 0.5; border-style: dashed; transform: scale(0.98); }
+        .p11-number { width: 35px; font-weight: 900; color: var(--accent); font-size: 1.4rem; opacity: 0.8; }
+        .p11-info { flex: 1; }
+        .p11-name { font-weight: 700; display: block; font-size: 1rem; color: #fff; }
+        .p11-role { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; font-weight: 600; }
+        
+        .p11-badges { display: flex; gap: 8px; }
+        .p11-badge { 
+            padding: 5px 10px; border-radius: 6px; font-size: 11px; font-weight: 900; cursor: pointer; border: 1px solid var(--border); 
+            transition: all 0.2s; background: rgba(255,255,255,0.05);
+        }
+        .p11-badge:hover { transform: scale(1.1); }
+        .p11-badge.active { background: var(--accent); color: #fff; border-color: var(--accent); box-shadow: 0 0 10px rgba(59, 130, 246, 0.4); }
+        .p11-badge.wk.active { background: var(--warning); color: #000; border-color: var(--warning); box-shadow: 0 0 10px rgba(245, 158, 11, 0.4); }
+    </style>
+</head>
+<body>
+
+    <!-- LOGIN OVERLAY -->
+    <div id="login-overlay" style="position:fixed; top:0; left:0; width:100%; height:100%; background:var(--bg-dark); z-index:10000; display:flex; align-items:center; justify-content:center;">
+        <div class="panel" style="width:100%; max-width:400px; text-align:center; padding:40px;">
+            <div style="font-size:3rem; margin-bottom:20px;">🏏</div>
+            <h2 style="margin-bottom:10px;">JEET CRICKET ZONE</h2>
+            <p style="color:var(--text-muted); margin-bottom:30px;">Enter Admin Credentials to access Control Dashboard</p>
+            <input type="text" id="admin-user-input" placeholder="Admin Username" style="height:50px; font-size:1.2rem; text-align:center; border-radius:10px; margin-bottom:10px;">
+            <input type="password" id="admin-pass-input" placeholder="Admin Password" style="height:50px; font-size:1.2rem; text-align:center; border-radius:10px; margin-bottom:20px;">
+            <button class="btn-success" style="width:100%; height:50px; border-radius:10px; font-weight:900; font-size:1.1rem;" onclick="attemptLogin()">LOGIN TO DASHBOARD</button>
+            <div id="login-error" style="color:var(--danger); margin-top:15px; font-weight:bold; display:none;">Invalid Credentials. Username and password must match.</div>
+        </div>
+    </div>
+
+    <div class="top-bar">
+        <div style="flex:1;">
+            <label>OBS Overlay Link</label>
+            <input type="text" id="obs-url" value="http://localhost:3000/overlay" style="margin:0;" readonly>
+        </div>
+        <div style="margin-top:15px;">
+            <button onclick="window.open(document.getElementById('obs-url').value, '_blank')" class="btn-outline">Open in OBS / New Tab</button>
+            <button onclick="forceSync()" class="btn-success">Trigger Hard Sync</button>
+        </div>
+    </div>
+
+    <!-- TABS NAVIGATION -->
+    <div class="tabs-header">
+        <button class="tab-btn active" onclick="switchTab(this, 'tab-dashboard')">Control Dashboard</button>
+        <button class="tab-btn" onclick="switchTab(this, 'tab-main')">Master Engine</button>
+        <button class="tab-btn" onclick="switchTab(this, 'tab-graphics')">Graphics Rig</button>
+        <button class="tab-btn" onclick="switchTab(this, 'tab-players')">Player Roster</button>
+        <button class="tab-btn" onclick="switchTab(this, 'tab-playing11')">Playing 11</button>
+        <button class="tab-btn" onclick="switchTab(this, 'tab-settings')">System Settings</button>
+    </div>
+
+    <!-- TAB: CONTROL DASHBOARD -->
+    <div id="tab-dashboard" class="tab-content active">
+        <div class="dashboard">
+            <!-- COLUMN 1: LIVE STATUS -->
+            <div class="col">
+                <div class="live-score-panel">
+                    <div id="dash-team-name" style="font-size: 0.8rem; font-weight: 900; color: var(--accent); letter-spacing: 2px;">ROYAL CHALLENGERS BENGALURU</div>
+                    <div class="big-score" id="dash-score">0/0</div>
+                    <div class="big-overs" id="dash-overs">OVERS: 0.0</div>
+                    <div class="run-rate-row">
+                        <span>CRR: <span id="dash-crr">0.00</span></span>
+                        <span>RRR: <span id="dash-rrr">0.00</span></span>
+                    </div>
+                </div>
+
+                <div class="ball-history" id="dash-ball-history">
+                    <div class="history-ball dot">0</div>
+                    <div class="history-ball wicket">W</div>
+                    <div class="history-ball">1</div>
+                    <div class="history-ball four">4</div>
+                    <div class="history-ball">0</div>
+                    <div class="history-ball six">6</div>
+                </div>
+
+                <div class="control-section-title">Quick Actions</div>
+                <div class="quick-actions-grid">
+                    <button class="action-btn btn-six" onclick="quickEvent('six')">SIX <span>Boundary</span></button>
+                    <button class="action-btn btn-four" onclick="quickEvent('four')">FOUR <span>Boundary</span></button>
+                    <button class="action-btn btn-wicket" onclick="quickEvent('wicket')">WICKET <span>Out</span></button>
+                    <button class="action-btn btn-dot" onclick="quickEvent('dot')">DOT <span>Ball</span></button>
+                </div>
+            </div>
+
+            <!-- COLUMN 2: ACTIVE PLAYERS -->
+            <div class="col">
+                <div class="control-section-title">Active Players</div>
+                <div class="panel" style="background: rgba(255,255,255,0.02);">
+                    <div style="display:flex; gap:15px; align-items:center; margin-bottom:15px;">
+                        <img id="dash-bat1-img" src="https://ui-avatars.com/api/?name=?&background=0f172a&color=fbbf24" style="width:50px; height:50px; border-radius:50%; border:2px solid var(--accent);">
+                        <div style="flex:1;">
+                            <div style="font-size:11px; color:var(--text-muted);">STRIKER</div>
+                            <div id="dash-bat1-name" style="font-weight:900; font-size:1.1rem;">Waiting...</div>
+                        </div>
+                        <div id="dash-bat1-score" style="font-weight:900; font-size:1.2rem; color:var(--accent);">0 (0)</div>
+                    </div>
+                    <div style="display:flex; gap:15px; align-items:center; margin-bottom:15px; opacity:0.7;">
+                        <img id="dash-bat2-img" src="https://ui-avatars.com/api/?name=?&background=0f172a&color=fbbf24" style="width:50px; height:50px; border-radius:50%; border:2px solid var(--border);">
+                        <div style="flex:1;">
+                            <div style="font-size:11px; color:var(--text-muted);">NON-STRIKER</div>
+                            <div id="dash-bat2-name" style="font-weight:900; font-size:1.1rem;">Waiting...</div>
+                        </div>
+                        <div id="dash-bat2-score" style="font-weight:900; font-size:1.2rem;">0 (0)</div>
+                    </div>
+                    <hr style="border:0; border-top:1px solid var(--border); margin:15px 0;">
+                    <div style="display:flex; gap:15px; align-items:center;">
+                        <img id="dash-bowl-img" src="https://ui-avatars.com/api/?name=?&background=0f172a&color=fbbf24" style="width:50px; height:50px; border-radius:50%; border:2px solid var(--warning);">
+                        <div style="flex:1;">
+                            <div style="font-size:11px; color:var(--text-muted);">BOWLER</div>
+                            <div id="dash-bowl-name" style="font-weight:900; font-size:1.1rem;">Waiting...</div>
+                        </div>
+                        <div id="dash-bowl-fig" style="font-weight:900; font-size:1.2rem; color:var(--warning);">0-0 (0.0)</div>
+                    </div>
+                </div>
+
+                <div class="control-section-title">Manual Commentary</div>
+                <textarea id="dash-comm" rows="2" placeholder="Describe the action..." style="border-radius:15px; padding:15px;"></textarea>
+                <button class="btn-success" style="width:100%; height:50px; border-radius:15px; font-weight:900;" onclick="pushDashComm()">PUSH LIVE COMMENTARY</button>
+            </div>
+
+            <!-- COLUMN 3: ENGINE LOG -->
+            <div class="col">
+                <div class="control-section-title">Engine Activity</div>
+                <div id="dash-engine-log" style="height: 400px; overflow-y: auto; font-family: 'Courier New', Courier, monospace; font-size: 11px; background: #000; padding: 15px; border-radius: 20px; border: 1px solid var(--border); color: #0f0;">
+                    <div style="color:var(--text-muted)">> Dashboard active. Waiting for sync...</div>
+                </div>
+                <button class="btn-outline" style="width:100%; margin-top:10px; border-radius:15px;" onclick="forceSync()">HARD SYNC OVERLAY</button>
+            </div>
+        </div>
+    </div>
+        <div class="dashboard">
+            <!-- COLUMN 1: Settings & Status -->
+            <div class="col">
+                <div class="panel">
+                    <div class="header-stack">
+                        <h3>Match Configurations</h3>
+                        <button id="pwa-install-btn" class="btn-success" style="display:none; font-size:10px; padding:4px 10px;">INSTALL APP</button>
+                    </div>
+                    <label>Match URL (Crex.live / Cricbuzz.com)</label>
+                    <div style="display:flex; gap:10px;">
+                        <input type="text" id="input-id" placeholder="https://crex.live/scoreboard/... OR https://www.cricbuzz.com/live-cricket-scorecard/..." value="https://crex.live/scoreboard/E3K/1EM/16th-Match/RR-vs-RCB" style="flex:1">
+                        <button class="btn-outline" onclick="autoSetupFromUrl()" style="padding: 0 15px;">AUTO SETUP</button>
+                    </div>
+
+                    <label>Voice Style Profile (YouTube Link - Optional)</label>
+                    <input type="text" id="ytVoiceUrl" placeholder="https://youtube.com/watch?v=...">
+
+                    <div class="grid-2">
+                        <div>
+                            <label>Base Voice Engine</label>
+                            <select id="ttsVoice">
+                                <option value="hi-IN-Neural2-B">Google HD (Male - Neural2)</option>
+                                <option value="hi-IN-Neural2-A">Google HD (Female - Neural2)</option>
+                                <option value="hi-IN-MadhurNeural">Edge (Male - Madhur)</option>
+                                <option value="hi-IN-SwaraNeural">Edge (Female - Swara)</option>
+                                <option value="custom">Custom Cloned Voice</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label>Commentary Style</label>
+                            <select id="commStyle">
+                                <option value="Energetic">Energetic (Aakash Style)</option>
+                                <option value="Calm">Calm (Harsha Style)</option>
+                                <option value="Excited">Excited (Fan Style)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div id="customVoiceSection" style="display:none; margin-top: 10px;">
+                        <label>Custom Voice Resource ID (Google Cloud)</label>
+                        <input type="text" id="customVoiceId" placeholder="projects/.../locations/.../models/...">
+                    </div>
+
+                    <div class="grid-2" style="margin-top: 10px;">
+                        <div>
+                            <label>Pitch: <span id="pitchVal">0Hz</span></label>
+                            <input type="range" id="voicePitch" min="-20" max="20" value="0" style="margin:0;" oninput="document.getElementById('pitchVal').innerText = this.value + 'Hz'">
+                        </div>
+                        <div>
+                            <label>Speed: <span id="speedVal">0%</span></label>
+                            <input type="range" id="voiceSpeed" min="-50" max="50" value="0" style="margin:0;" oninput="document.getElementById('speedVal').innerText = this.value + '%'">
+                        </div>
+                    </div>
+
+                    <div style="display:flex; gap:10px; margin-top:10px;">
+                        <button id="btnStart" class="btn-success" style="flex:1" onclick="startAutoSync()">START ENGINE</button>
+                        <button id="btnStop" class="btn-danger" style="flex:1" onclick="stopTracking()" disabled>STOP ENGINE</button>
+                    </div>
+                    <div style="font-size:10px; color:var(--success); margin-top:10px; font-weight:bold;" id="auto-status-msg">Status: IDLE</div>
+                </div>
+
+                <div class="panel" style="border-left: 4px solid var(--accent); background: rgba(15, 23, 42, 0.5);">
+                    <div class="header-stack">
+                        <h3>Live Engine Feed</h3>
+                        <div id="engine-activity-pulse" style="width:10px; height:10px; background:var(--text-muted); border-radius:50%;"></div>
+                    </div>
+                    <div id="engine-log" style="height: 150px; overflow-y: auto; font-family: 'Courier New', Courier, monospace; font-size: 11px; background: #000; padding: 10px; border-radius: 4px; border: 1px solid var(--border); color: #0f0; margin-bottom: 10px;">
+                        <div style="color:var(--text-muted)">> Engine initialized. Waiting for start...</div>
+                    </div>
+                    <div class="grid-2">
+                        <div>
+                            <label>Scraper Source</label>
+                            <div id="active-source-badge" style="font-size:10px; font-weight:bold; color:var(--accent);">NONE</div>
+                        </div>
+                        <div>
+                            <label>Last Event</label>
+                            <div id="last-detected-event" style="font-size:10px; font-weight:bold; color:var(--warning);">NONE</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <div class="header-stack">
+                        <h3>Match Status Engine</h3>
+                    </div>
+                    <label>Match Title</label>
+                    <input type="text" id="m-title" value="INTERNATIONAL T20 SERIES">
+                    
+                    <div class="grid-2">
+                        <div>
+                            <label>Batting Team (e.g. RCB)</label>
+                            <input type="text" id="m-bat" value="RCB">
+                        </div>
+                        <div>
+                            <label>Team Logo URL</label>
+                            <input type="text" id="m-logo" placeholder="https://...">
+                        </div>
+                        <div>
+                            <label>Match State</label>
+                            <select id="m-state">
+                                <option>LIVE</option><option>Innings Break</option><option>Rain Delay</option><option>Stumps</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <div class="header-stack">
+                        <h3>Commentary Control</h3>
+                    </div>
+                    <label>Add manual commentary line</label>
+                    <textarea id="m-comm" rows="3" placeholder="Kohli smashes it down the ground!"></textarea>
+                    <div style="display:flex; gap:10px;">
+                        <button onclick="pushCommentary()" style="flex:1;">PUSH (TEXT ONLY)</button>
+                        <button class="btn-success" onclick="testCommentaryAudio()" style="flex:1;">TEST COMMENTARY (AUDIO)</button>
+                    </div>
+                    <div style="display:flex; gap:10px; margin-top:10px;">
+                        <button class="btn-outline" style="border-color:#8b5cf6; color:#a78bfa; flex:1; font-weight:900;" onclick="testAICommentary()">🤖 TRIGGER FULL AI AGENT</button>
+                    </div>
+                </div>
+
+                <div class="panel" style="border-top: 4px solid var(--warning); box-shadow: 0 0 15px rgba(245, 158, 11, 0.2);">
+                    <div class="header-stack">
+                        <h3>Broadcast Events</h3>
+                    </div>
+                    <div class="grid-3" style="margin-bottom: 10px;">
+                        <button onclick="triggerEvent('six')" style="background:#3b82f6; font-size:18px; font-weight:900; height:50px; text-shadow: 0 2px 4px #000;">SIX</button>
+                        <button onclick="triggerEvent('four')" style="background:#10b981; font-size:18px; font-weight:900; height:50px; text-shadow: 0 2px 4px #000;">FOUR</button>
+                        <button onclick="triggerEvent('wicket')" style="background:#ef4444; font-size:16px; font-weight:900; height:50px; text-shadow: 0 2px 4px #000;">WICKET</button>
+                    </div>
+                    <div class="grid-3" style="margin-bottom: 10px;">
+                        <button onclick="triggerEvent('fifty')" class="btn-outline">50 RUNS</button>
+                        <button onclick="triggerEvent('hundred')" class="btn-outline">100 RUNS</button>
+                        <button onclick="triggerEvent('impact')" style="background:#8b5cf6;">IMPACT PLAYER</button>
+                    </div>
+                    <div class="grid-3" style="margin-bottom: 10px;">
+                        <button onclick="triggerEvent('noball')" class="btn-outline" style="border-color:#f59e0b; color:#f59e0b;">NO BALL</button>
+                        <button onclick="triggerEvent('freehit')" class="btn-outline" style="border-color:#10b981; color:#10b981;">FREE HIT</button>
+                        <button onclick="triggerEvent('dot')" class="btn-outline">DOT BALL</button>
+                    </div>
+                    <div class="grid-2" style="margin-bottom: 10px;">
+                        <button onclick="triggerEvent('golden_duck')" style="background:transparent; border:2px solid #fde047; color:#fde047; font-weight:900; text-shadow: 0 1px 3px rgba(0,0,0,0.8);">🦆 GOLDEN DUCK</button>
+                        <button onclick="triggerEvent('quiz')" style="background:transparent; border:2px solid #00d2ff; color:#00d2ff; font-weight:900; text-shadow: 0 1px 3px rgba(0,0,0,0.8);">❓ LIVE TRIVIA</button>
+                    </div>
+                    <hr style="border:0; border-top:1px solid var(--border); margin:15px 0;">
+                    <h4 style="margin-bottom:10px;">Third Umpire Review</h4>
+                    <div class="grid-2">
+                        <button onclick="triggerEvent('review_out')" style="background:#ef4444;">OUT</button>
+                        <button onclick="triggerEvent('review_notout')" style="background:#10b981;">NOT OUT</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- COLUMN 2: Manual Control override -->
+            <div class="col">
+                <div class="panel" style="border: 1px solid var(--accent);">
+                    <div class="header-stack">
+                        <h3>Match Identity (Top Bar)</h3>
+                    </div>
+                    <div class="grid-2">
+                        <div>
+                            <label>Tournament Name</label>
+                            <input type="text" id="t-tour" value="T20 LEAGUE 2026">
+                        </div>
+                        <div>
+                            <label>Match Status</label>
+                            <input type="text" id="t-status" value="LIVE">
+                        </div>
+                        <div>
+                            <label>Team 1 (Short)</label>
+                            <input type="text" id="t-t1" value="IND">
+                        </div>
+                        <div>
+                            <label>Team 1 Logo URL</label>
+                            <input type="text" id="t-t1-logo" placeholder="https://...">
+                        </div>
+                        <div>
+                            <label>Team 2 (Short)</label>
+                            <input type="text" id="t-t2" value="AUS">
+                        </div>
+                        <div>
+                            <label>Team 2 Logo URL</label>
+                            <input type="text" id="t-t2-logo" placeholder="https://...">
+                        </div>
+                    </div>
+                    
+                    <div class="grid-3" style="margin-top: 10px;">
+                        <div><label>Match Venue</label><input type="text" id="t-venue" value="Melbourne Cricket Ground"></div>
+                        <div><label>Match Format</label><input type="text" id="t-type" value="T20"></div>
+                        <div><label>Toss Result</label><input type="text" id="t-toss" value="AUS won, elected to bowl"></div>
+                    </div>
+
+                    <div class="grid-3" style="margin-top: 10px;">
+                        <div style="grid-column: span 3;"><label>Umpires</label><input type="text" id="t-umpires" value="Richard Illingworth, Michael Gough"></div>
+                    </div>
+
+                    <div class="grid-4" style="margin-top: 10px; grid-template-columns: 1fr 1fr 1fr 1fr;">
+                        <div><label>1st Innings</label><input type="text" id="t-inn1" value="IND 184/5"></div>
+                        <div><label>2nd Innings</label><input type="text" id="t-inn2" value="AUS 142/3"></div>
+                        <div><label>High Score</label><input type="text" id="t-high" value="212/4"></div>
+                        <div><label>Low Score</label><input type="text" id="t-low" value="89/10"></div>
+                    </div>
+
+                    <div style="margin-top: 15px; margin-bottom: 5px;">
+                        <label style="display:inline; margin-left: 5px; color:#fff; font-size:13px; font-weight:bold;">
+                            <input type="checkbox" id="t-live" checked> Show 🔴 Live Indicator
+                        </label>
+                    </div>
+                    <button onclick="syncTopBar()" style="width:100%; margin-top:10px; background:var(--accent);">PUSH TOP BAR TO OBS</button>
+                </div>
+
+                <div class="panel" style="border-left: 4px solid var(--accent);">
+                    <div class="header-stack">
+                        <h3>Manual Score Override</h3>
+                        <span class="status-badge badge-live" id="sync-status">SYNCED</span>
+                    </div>
+                    
+                    <div class="grid-2">
+                        <div>
+                            <label>Total Score (Runs/Wkts)</label>
+                            <input type="text" id="man-score" value="142/3" style="font-size:20px; font-weight:bold;">
+                        </div>
+                        <div>
+                            <label>Overs</label>
+                            <input type="text" id="man-overs" value="14.2" style="font-size:20px; font-weight:bold;">
+                        </div>
+                    </div>
+                    
+                    <div class="grid-2" style="margin-top:10px;">
+                        <div><label>CRR</label><input type="text" id="man-crr" value="8.66"></div>
+                        <div><label>RRR</label><input type="text" id="man-rrr" value="10.50"></div>
+                    </div>
+                    
+                    <div class="grid-2" style="margin-top:10px;">
+                        <div><label>Partnership</label><input type="text" id="man-part" value="45 (32)"></div>
+                        <div><label>Projected</label><input type="text" id="man-proj" value="185"></div>
+                    </div>
+                    
+                    <div class="grid-2" style="margin-top:10px;">
+                        <div><label>Target Score</label><input type="text" id="man-target" value=""></div>
+                        <div><label>Match Status Text</label><input type="text" id="man-status" value="India need 44 runs from 30 balls"></div>
+                    </div>
+                    
+                    <div style="margin-top: 10px;">
+                        <label style="display:inline; color:#fff; font-size:13px; font-weight:bold;">
+                            <input type="checkbox" id="man-powerplay"> Powerplay Active (e.g. P1)
+                        </label>
+                    </div>
+                    
+                    <hr style="border:0; border-top:1px solid var(--border); margin:15px 0;">
+                    
+                    <h4>Batsman 1 <input type="radio" name="strike" id="b1-strike" checked> <label style="display:inline">On Strike</label></h4>
+                    <div class="grid-4" style="grid-template-columns: 2fr 1fr 1fr 1fr 1fr;">
+                        <input type="text" id="b1-name" value="V. Kohli">
+                        <input type="number" id="b1-r" value="72" title="Runs">
+                        <input type="number" id="b1-b" value="48" title="Balls">
+                        <input type="number" id="b1-4" value="6" title="Fours">
+                        <input type="number" id="b1-6" value="3" title="Sixes">
+                    </div>
+                    
+                    <h4>Batsman 2 <input type="radio" name="strike" id="b2-strike"> <label style="display:inline">On Strike</label></h4>
+                    <div class="grid-4" style="grid-template-columns: 2fr 1fr 1fr 1fr 1fr;">
+                        <input type="text" id="b2-name" value="S. Yadav">
+                        <input type="number" id="b2-r" value="31">
+                        <input type="number" id="b2-b" value="14">
+                        <input type="number" id="b2-4" value="4">
+                        <input type="number" id="b2-6" value="1">
+                    </div>
+
+                    <hr style="border:0; border-top:1px solid var(--border); margin:15px 0;">
+
+                    <h4>Bowler</h4>
+                    <div class="grid-4" style="grid-template-columns: 2fr 1fr 1fr 1fr 1.5fr;">
+                        <input type="text" id="bw-name" value="P. Cummins">
+                        <input type="text" id="bw-o" value="3.2" title="Overs">
+                        <input type="number" id="bw-r" value="28" title="Runs">
+                        <input type="number" id="bw-w" value="1" title="Wkts">
+                        <input type="text" id="bw-econ" value="8.6" title="Econ">
+                    </div>
+                    
+                    <button class="btn-success" style="width:100%; height:40px; font-size:16px; margin-top:15px;" onclick="syncManual()">PUSH OVERRIDES TO OBS</button>
+                    <p style="font-size: 10px; color: var(--warning); margin-top: 5px;">If tracking is ON, API will overwrite these values every 3 seconds.</p>
+                </div>
+            </div>
+            
+            <div class="col">
+                 <div class="panel">
+                    <div class="header-stack"><h3>Fielder Control Matrix</h3></div>
+                    <label>Tactical Presets</label>
+                    <div style="display:flex; gap:10px; margin-bottom:15px;">
+                        <button class="btn-outline" onclick="loadPreset('powerplay')">Powerplay</button>
+                        <button class="btn-outline" onclick="loadPreset('spin')">Spin</button>
+                        <button class="btn-outline" onclick="loadPreset('death')">Death</button>
+                    </div>
+                    <div class="field-map" id="drag-map">
+                        <div class="inner-circle"></div>
+                        <div class="pitch-rect"></div>
+                    </div>
+                    <button onclick="syncField()" class="btn-success" style="width:100%; height: 40px; font-weight:bold;">SYNC FIELDING MATRIX TO OBS</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB: GRAPHICS & STATS -->
+    <div id="tab-graphics" class="tab-content">
+        <div class="dashboard">
+            <!-- COLUMN 1: Team 1 -->
+            <div class="col">
+                <div class="panel">
+                    <div class="header-stack">
+                        <h3>Team 1 (Batting/Main)</h3>
+                    </div>
+                    <label>Full Name</label>
+                    <input type="text" id="t1-name" placeholder="Rajasthan Royals">
+                    <label>Short Name (3 Letters)</label>
+                    <input type="text" id="t1-short" placeholder="RR">
+                    <label>Logo URL</label>
+                    <input type="text" id="t1-logo" placeholder="https://...">
+                    <button class="btn-success" style="width:100%" onclick="syncGraphics()">SYNC TEAM 1</button>
+                </div>
+            </div>
+
+            <!-- COLUMN 2: Team 2 -->
+            <div class="col">
+                <div class="panel">
+                    <div class="header-stack">
+                        <h3>Team 2 (Bowling/Opponent)</h3>
+                    </div>
+                    <label>Full Name</label>
+                    <input type="text" id="t2-name" placeholder="Royal Challengers Bengaluru">
+                    <label>Short Name (3 Letters)</label>
+                    <input type="text" id="t2-short" placeholder="RCB">
+                    <label>Logo URL</label>
+                    <input type="text" id="t2-logo" placeholder="https://...">
+                    <button class="btn-success" style="width:100%" onclick="syncGraphics()">SYNC TEAM 2</button>
+                </div>
+            </div>
+
+            <!-- COLUMN 3: Presets & Match Info -->
+            <div class="col">
+                <div class="panel">
+                    <div class="header-stack">
+                        <h3>Team Selection Library</h3>
+                    </div>
+                    
+                    <label>Select League</label>
+                    <select id="league-select" onchange="filterTeams()">
+                        <option value="IPL">Indian Premier League (IPL)</option>
+                        <option value="International">International Teams</option>
+                        <option value="BBL">Big Bash League (BBL)</option>
+                        <option value="PSL">Pakistan Super League (PSL)</option>
+                    </select>
+
+                    <div id="team-library-grid" class="preset-grid">
+                        <!-- Dynamic Teams injected here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB: PLAYER ROSTER -->
+    <div id="tab-players" class="tab-content">
+        <div class="dashboard">
+            <!-- COLUMN 1: Active Roster Selection -->
+            <div class="col">
+                <div class="panel">
+                    <div class="header-stack">
+                        <h3>Player Database Library</h3>
+                    </div>
+                    <div class="grid-2">
+                        <div>
+                            <label>Filter by Team</label>
+                            <select id="player-team-filter" onchange="filterPlayers()">
+                                <option value="ALL">All Teams</option>
+                                <option value="RCB">RCB</option>
+                                <option value="CSK">CSK</option>
+                                <option value="MI">MI</option>
+                                <option value="RR">RR</option>
+                                <option value="IND">India</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label>Filter by Role</label>
+                            <select id="player-role-filter" onchange="filterPlayers()">
+                                <option value="ALL">All Roles</option>
+                                <option value="Batter">Batter</option>
+                                <option value="Bowler">Bowler</option>
+                                <option value="All-Rounder">All-Rounder</option>
+                                <option value="WK-Batter">WK-Batter</option>
+                            </select>
+                        </div>
+                    </div>
+                    <label>Search Player by Name</label>
+                    <input type="text" id="player-search" placeholder="Enter name..." oninput="filterPlayers()">
+                    
+                    <div id="player-library-grid" class="player-grid">
+                        <!-- Players injected here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- COLUMN 2: Selected Players -->
+            <div class="col">
+                <div class="panel">
+                    <div class="header-stack">
+                        <h3>Active Batter 1 (Striker)</h3>
+                    </div>
+                    <div class="selected-player-preview" id="preview-bat1">
+                        <div class="preview-img-container">
+                            <img src="https://ui-avatars.com/api/?name=?&background=0f172a&color=fbbf24" class="preview-img" id="img-bat1">
+                            <label class="upload-btn-overlay">
+                                📷 <input type="file" hidden onchange="handlePlayerUpload(this, 'bat1')">
+                            </label>
+                        </div>
+                        <div class="preview-info">
+                            <input type="text" id="p-bat1-name" placeholder="Name" onchange="autoFetchPlayerPhoto('bat1')">
+                            <div class="grid-2">
+                                <input type="text" id="p-bat1-img" placeholder="Image URL">
+                                <button class="btn-outline" style="font-size:10px; padding:2px;" onclick="autoFetchPlayerPhoto('bat1')">AUTO FETCH</button>
+                            </div>
+                        </div>
+                    </div>
+                    <button class="btn-success" style="width:100%" onclick="syncPlayers()">SYNC BATTER 1</button>
+                </div>
+
+                <div class="panel">
+                    <div class="header-stack">
+                        <h3>Active Batter 2 (Non-Striker)</h3>
+                    </div>
+                    <div class="selected-player-preview" id="preview-bat2">
+                        <div class="preview-img-container">
+                            <img src="https://ui-avatars.com/api/?name=?&background=0f172a&color=fbbf24" class="preview-img" id="img-bat2">
+                            <label class="upload-btn-overlay">
+                                📷 <input type="file" hidden onchange="handlePlayerUpload(this, 'bat2')">
+                            </label>
+                        </div>
+                        <div class="preview-info">
+                            <input type="text" id="p-bat2-name" placeholder="Name" onchange="autoFetchPlayerPhoto('bat2')">
+                            <div class="grid-2">
+                                <input type="text" id="p-bat2-img" placeholder="Image URL">
+                                <button class="btn-outline" style="font-size:10px; padding:2px;" onclick="autoFetchPlayerPhoto('bat2')">AUTO FETCH</button>
+                            </div>
+                        </div>
+                    </div>
+                    <button class="btn-success" style="width:100%" onclick="syncPlayers()">SYNC BATTER 2</button>
+                </div>
+            </div>
+
+            <!-- COLUMN 3: Bowler -->
+            <div class="col">
+                <div class="panel">
+                    <div class="header-stack">
+                        <h3>Active Bowler</h3>
+                    </div>
+                    <div class="selected-player-preview" id="preview-bowl">
+                        <div class="preview-img-container">
+                            <img src="https://ui-avatars.com/api/?name=?&background=0f172a&color=fbbf24" class="preview-img" id="img-bowl">
+                            <label class="upload-btn-overlay">
+                                📷 <input type="file" hidden onchange="handlePlayerUpload(this, 'bowl')">
+                            </label>
+                        </div>
+                        <div class="preview-info">
+                            <input type="text" id="p-bowl-name" placeholder="Name" onchange="autoFetchPlayerPhoto('bowl')">
+                            <div class="grid-2">
+                                <input type="text" id="p-bowl-img" placeholder="Image URL">
+                                <button class="btn-outline" style="font-size:10px; padding:2px;" onclick="autoFetchPlayerPhoto('bowl')">AUTO FETCH</button>
+                            </div>
+                        </div>
+                    </div>
+                    <button class="btn-success" style="width:100%" onclick="syncPlayers()">SYNC BOWLER</button>
+                </div>
+
+                <div class="panel">
+                    <div class="header-stack">
+                        <h3>Quick Actions</h3>
+                    </div>
+                    <button class="btn-outline" style="width:100%; margin-bottom:10px;" onclick="swapBatters()">🔄 SWAP BATTERS (STRIKE)</button>
+                    <button class="btn-outline" style="width:100%;" onclick="clearPlayers()">🗑️ CLEAR ALL PLAYERS</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB: PLAYING 11 -->
+    <div id="tab-playing11" class="tab-content">
+        <div class="dashboard" style="grid-template-columns: 1fr 1fr;">
+            <!-- COLUMN 1: Team Selection & Full Squad -->
+            <div class="col">
+                <div class="panel">
+                    <div class="header-stack">
+                        <h3>Team Squad Selector</h3>
+                    </div>
+                    <label>Select Team to Manage</label>
+                    <select id="p11-team-select" onchange="renderSquadSelector()">
+                        <option value="RCB">RCB</option>
+                        <option value="CSK">CSK</option>
+                        <option value="MI">MI</option>
+                        <option value="RR">RR</option>
+                        <option value="IND">India</option>
+                    </select>
+                    
+                    <div id="squad-list-grid" class="squad-grid">
+                        <!-- Squad players with checkboxes injected here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- COLUMN 2: Playing 11 Batting Order -->
+            <div class="col">
+                <div class="panel" style="border-color: var(--success);">
+                    <div class="header-stack">
+                        <h3>Playing 11 (Batting Order)</h3>
+                        <span class="status-badge badge-live" id="p11-count">0 / 11</span>
+                    </div>
+                    <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 10px;">Drag and drop to arrange the batting order. Mark Captain (C) and Wicketkeeper (WK).</p>
+                    
+                    <div id="playing11-sortable-list" class="sortable-list">
+                        <!-- Playing 11 players injected here -->
+                    </div>
+
+                    <button class="btn-success" style="width:100%; margin-top: 20px;" onclick="savePlaying11()">SAVE PLAYING 11</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB: BROADCAST SETTINGS -->
+    <div id="tab-settings" class="tab-content">
+        <div class="dashboard">
+            <!-- COLUMN 1: OBS WebSocket -->
+            <div class="col">
+                <div class="panel">
+                    <div class="header-stack">
+                        <h3>OBS WebSocket (Auto-Scenes)</h3>
+                        <span class="status-badge" id="obs-ws-status">DISCONNECTED</span>
+                    </div>
+                    <label>Host IP</label>
+                    <input type="text" id="obs-host" value="127.0.0.1">
+                    <label>Port</label>
+                    <input type="text" id="obs-port" value="4455">
+                    <label>Password</label>
+                    <input type="password" id="obs-pass" placeholder="WebSocket Password">
+                    <button class="btn-success" style="width:100%" onclick="connectOBS()">CONNECT TO OBS</button>
+                    
+                    <hr style="border:0; border-top:1px solid var(--border); margin:15px 0;">
+                    <label>Auto-Switch Scene on Event</label>
+                    <div class="grid-2">
+                        <div>
+                            <label>Boundary Scene</label>
+                            <input type="text" id="scene-boundary" value="BOUNDARY_SCENE">
+                        </div>
+                        <div>
+                            <label>Wicket Scene</label>
+                            <input type="text" id="scene-wicket-obs" value="WICKET_SCENE">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- COLUMN 2: Audio & Crowd Settings -->
+            <div class="col">
+                <div class="panel">
+                    <div class="header-stack">
+                        <h3>Crowd & Commentary Audio</h3>
+                    </div>
+                    <label>Default Crowd Volume</label>
+                    <input type="range" id="crowd-vol" min="0" max="100" value="50" oninput="updateAudioSettings()">
+                    
+                    <div class="toggle-switch" style="margin-top:15px;">
+                        <input type="checkbox" id="auto-excitement" checked onchange="updateAudioSettings()">
+                        <span style="font-size:12px;">Auto-Excitement Volume Boost</span>
+                    </div>
+                    
+                    <hr style="border:0; border-top:1px solid var(--border); margin:15px 0;">
+                    <label>Commentary Sync Delay (ms)</label>
+                    <input type="number" id="comm-delay" value="0" step="100" onchange="updateAudioSettings()">
+                    <p style="font-size:10px; color:var(--text-muted);">Increase this if audio is faster than your video feed.</p>
+                </div>
+            </div>
+
+            <!-- COLUMN 3: Global Branding -->
+            <div class="col">
+                <div class="panel">
+                    <div class="header-stack">
+                        <h3>Channel Identity</h3>
+                    </div>
+                    <label>Main Branding Name</label>
+                    <input type="text" id="brand-name" value="JEET CRICKET ZONE" onchange="updateBranding()">
+                    <label>Branding Position</label>
+                    <select id="brand-pos" onchange="updateBranding()">
+                        <option value="top">Top Center (Hanging)</option>
+                        <option value="bottom">Bottom Right (Watermark)</option>
+                        <option value="both">Both</option>
+                    </select>
+                    <button class="btn-success" style="width:100%" onclick="updateBranding()">UPDATE BRANDING</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Inline logic moved to /js/admin.js
+    </script>
+    <!-- TAB: SYSTEM SETTINGS -->
+    <div id="tab-settings" class="tab-content">
+        <div class="dashboard">
+            <div class="col">
+                <div class="panel">
+                    <h3>🔐 Change Admin Password</h3>
+                    <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 15px;">
+                        Update your admin dashboard password. Restart server after changing.
+                    </p>
+
+                    <label>Current Password</label>
+                    <input type="password" id="current-password" placeholder="Enter current password">
+
+                    <label style="margin-top: 15px;">New Password</label>
+                    <input type="password" id="new-password" placeholder="Enter new password (min 8 characters)">
+
+                    <label style="margin-top: 15px;">Confirm New Password</label>
+                    <input type="password" id="confirm-new-password" placeholder="Confirm new password">
+
+                    <button class="btn-success" style="width: 100%; margin-top: 20px;" onclick="changeAdminPassword()">CHANGE PASSWORD</button>
+                    <div id="password-change-result" style="margin-top: 10px; font-weight: bold; text-align: center;"></div>
+                </div>
+
+                <div class="panel">
+                    <h3>🔑 Change Overlay API Key</h3>
+                    <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 15px;">
+                        Update the overlay authentication key. Overlay will auto-fetch new key.
+                    </p>
+
+                    <label>Current Password (for verification)</label>
+                    <input type="password" id="overlay-current-password" placeholder="Enter admin password">
+
+                    <label style="margin-top: 15px;">New Overlay Key</label>
+                    <input type="password" id="new-overlay-key" placeholder="Enter new overlay key (min 8 chars)">
+
+                    <button class="btn-outline" style="width: 100%; margin-top: 20px;" onclick="changeOverlayKey()">CHANGE OVERLAY KEY</button>
+                    <div id="overlay-key-change-result" style="margin-top: 10px; font-weight: bold; text-align: center;"></div>
+                </div>
+            </div>
+
+            <div class="col">
+                <div class="panel">
+                    <h3>Data Source Configuration</h3>
+                    <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 15px;">
+                        Choose how the engine fetches live cricket data. "Legal Scraping" uses Puppeteer Stealth.
+                    </p>
+
+                    <label>Active Data Source</label>
+                    <select id="active-source-select" onchange="updateDataSource()">
+                        <option value="scraper">Ethical Scraper (Puppeteer Stealth)</option>
+                        <option value="rapidapi">RapidAPI (Official Data)</option>
+                        <option value="mock">Mock Data (Development Only)</option>
+                    </select>
+
+                    <div id="rapidapi-config" style="display: none; margin-top: 20px;">
+                        <label>RapidAPI Key (cricket-live-score6)</label>
+                        <input type="password" id="rapidapi-key-input" placeholder="Paste your RapidAPI Key here">
+                        <p style="font-size: 10px; color: var(--text-muted);">Get your key from <a href="https://rapidapi.com/cricket-live-score6-cricket-live-score6-default/api/cricket-live-score6" target="_blank" style="color: var(--accent);">RapidAPI</a></p>
+                    </div>
+
+                    <div style="margin-top: 20px;">
+                        <label>Gemini AI API Key</label>
+                        <input type="password" id="gemini-key-input" placeholder="Paste your Gemini API Key here">
+                        <p style="font-size: 10px; color: var(--text-muted);">Required for AI Hindi Commentary generation.</p>
+                    </div>
+
+                    <div style="margin-top: 20px;">
+                        <label>Google Cloud TTS API Key (Optional)</label>
+                        <input type="password" id="google-tts-key-input" placeholder="Paste your Google TTS Key here">
+                        <p style="font-size: 10px; color: var(--text-muted);">Required for high-quality Google Cloud TTS.</p>
+                    </div>
+
+                    <button class="btn-success" style="width: 100%; margin-top: 20px;" onclick="saveSystemSettings()">SAVE SYSTEM SETTINGS</button>
+                </div>
+            </div>
+
+            <div class="col">
+                <div class="panel">
+                    <h3>Legal & Ethical Guidelines</h3>
+                    <ul style="font-size: 12px; color: var(--text-muted); line-height: 1.6; padding-left: 20px;">
+                        <li><strong>Respect Robots.txt:</strong> The system implements delays to respect target server limits.</li>
+                        <li><strong>Stealth Mode:</strong> Uses <code>puppeteer-extra-plugin-stealth</code> to mimic real browser behavior.</li>
+                        <li><strong>Rate Limiting:</strong> Enforces a minimum 2-second interval between requests.</li>
+                        <li><strong>API Priority:</strong> We recommend using official APIs (RapidAPI) for commercial use.</li>
+                        <li><strong>Attribution:</strong> Ensure you have the right to display the data in your broadcast.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

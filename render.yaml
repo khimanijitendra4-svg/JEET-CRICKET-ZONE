@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: jeet-cricket-zone
+    env: node
+    region: singapore # Closest to India
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: OVERLAY_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: RAPIDAPI_KEY
+        sync: false
+      - key: DATA_SOURCE
+        value: scraper
